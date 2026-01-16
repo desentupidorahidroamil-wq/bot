@@ -25,4 +25,29 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+export const urlMonitors = mysqlTable("urlMonitors", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  url: varchar("url", { length: 2048 }).notNull(),
+  status: mysqlEnum("status", ["online", "offline", "pending"]).default("pending").notNull(),
+  statusCode: int("statusCode"),
+  lastCheckedAt: timestamp("lastCheckedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type UrlMonitor = typeof urlMonitors.$inferSelect;
+export type InsertUrlMonitor = typeof urlMonitors.$inferInsert;
+
+export const checkHistory = mysqlTable("checkHistory", {
+  id: int("id").autoincrement().primaryKey(),
+  urlMonitorId: int("urlMonitorId").notNull().references(() => urlMonitors.id, { onDelete: "cascade" }),
+  status: mysqlEnum("status", ["online", "offline", "error"]).notNull(),
+  statusCode: int("statusCode"),
+  responseTime: int("responseTime"),
+  errorMessage: text("errorMessage"),
+  checkedAt: timestamp("checkedAt").defaultNow().notNull(),
+});
+
+export type CheckHistory = typeof checkHistory.$inferSelect;
+export type InsertCheckHistory = typeof checkHistory.$inferInsert;

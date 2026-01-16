@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, urlMonitors, checkHistory } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -87,6 +87,64 @@ export async function getUserByOpenId(openId: string) {
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
 
   return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getUserUrls(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(urlMonitors).where(eq(urlMonitors.userId, userId)).orderBy(urlMonitors.createdAt);
+}
+
+export async function getUrlById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(urlMonitors).where(eq(urlMonitors.id, id)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function createUrl(userId: number, url: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(urlMonitors).values({
+    userId,
+    url,
+    status: "pending",
+  });
+  return result[0];
+}
+
+export async function updateUrlStatus(id: number, status: "online" | "offline" | "pending", statusCode?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(urlMonitors).set({
+    status,
+    statusCode,
+    lastCheckedAt: new Date(),
+  }).where(eq(urlMonitors.id, id));
+}
+
+export async function deleteUrl(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(urlMonitors).where(eq(urlMonitors.id, id));
+}
+
+export async function addCheckHistory(urlMonitorId: number, status: "online" | "offline" | "error", statusCode?: number, responseTime?: number, errorMessage?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(checkHistory).values({
+    urlMonitorId,
+    status,
+    statusCode,
+    responseTime,
+    errorMessage,
+  });
+}
+
+export async function getUrlCheckHistory(urlMonitorId: number, limit: number = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(checkHistory).where(eq(checkHistory.urlMonitorId, urlMonitorId)).orderBy(checkHistory.checkedAt).limit(limit);
 }
 
 // TODO: add feature queries here as your schema grows.
